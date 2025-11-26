@@ -1,0 +1,56 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+README.md
+*.md
+LICENSE.txt
+architecture.excalidraw
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist
+build
+bin
+*.exe
+
+# Testing
+coverage.txt
+test/
+*.test
+
+# Development
+.env
+.env.local
+.env.*.local
+docker-compose*.yml
+Dockerfile
+.dockerignore
+Makefile
+*.http
+http-client.env.json
+
+# Node (if any frontend)
+node_modules
+npm-debug.log
+
+# Go
+vendor/
+.golangci.yml
+
+# Temporary files
+*.log
+*.tmp
+tmp/
