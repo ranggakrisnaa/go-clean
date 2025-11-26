@@ -25,24 +25,6 @@ func (c *RouteConfig) SetupGuestRoute() {
 	c.App.Post("/api/users/_login", c.UserController.Login)
 }
 
-// @title           Golang Clean Architecture API
-// @version         1.0
-// @description     RESTful API built with Golang Clean Architecture
-// @termsOfService  http://swagger.io/terms/
-
-// @contact.name   API Support
-// @contact.email  rangga@example.com
-
-// @license.name  Apache 2.0
-// @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
-
-// @host      localhost:3000
-// @BasePath  /
-
-// @securityDefinitions.apikey Bearer
-// @in header
-// @name Authorization
-// @description Type "Bearer" followed by a space and JWT token.
 func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Use(c.AuthMiddleware)
 	c.App.Delete("/api/users", c.UserController.Logout)
