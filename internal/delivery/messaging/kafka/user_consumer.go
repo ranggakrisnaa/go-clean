@@ -2,9 +2,10 @@ package kafka
 
 import (
 	"encoding/json"
+	"fmt"
+	"golang-clean-architecture/internal/delivery/messaging"
 	"golang-clean-architecture/internal/model"
 
-	"github.com/IBM/sarama"
 	"github.com/sirupsen/logrus"
 )
 
@@ -13,19 +14,21 @@ type UserConsumer struct {
 }
 
 func NewUserConsumer(log *logrus.Logger) *UserConsumer {
-	return &UserConsumer{
-		Log: log,
-	}
+	return &UserConsumer{Log: log}
 }
 
-func (c UserConsumer) Consume(message *sarama.ConsumerMessage) error {
-	UserEvent := new(model.UserEvent)
-	if err := json.Unmarshal(message.Value, UserEvent); err != nil {
+func (c *UserConsumer) Consume(msg messaging.Message) error {
+	if msg.Source != "kafka" || msg.Kafka == nil {
+		return fmt.Errorf("invalid Kafka message")
+	}
+
+	event := new(model.UserEvent)
+	if err := json.Unmarshal(msg.Kafka.Value, event); err != nil {
 		c.Log.WithError(err).Error("error unmarshalling User event")
 		return err
 	}
 
-	// TODO process event
-	c.Log.Infof("Received topic users with event: %v from partition %d", UserEvent, message.Partition)
+	c.Log.Infof("Received user event: %v from topic %s partition %d offset %d",
+		event, msg.Kafka.Topic, msg.Kafka.Partition, msg.Kafka.Offset)
 	return nil
 }

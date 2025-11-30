@@ -3,9 +3,9 @@ package config
 import (
 	"fmt"
 
+	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
-	"github.com/streadway/amqp"
 )
 
 func NewRabbitMQ(config *viper.Viper, log *logrus.Logger) *amqp.Connection {
@@ -28,20 +28,6 @@ func NewRabbitMQ(config *viper.Viper, log *logrus.Logger) *amqp.Connection {
 
 	log.Infof("Successfully connected to RabbitMQ at %s:%d", host, port)
 	return conn
-}
-
-func NewRabbitMQChannel(conn *amqp.Connection, log *logrus.Logger) *amqp.Channel {
-	if conn == nil {
-		log.Warn("RabbitMQ connection is nil, returning nil channel")
-		return nil
-	}
-
-	ch, err := conn.Channel()
-	if err != nil {
-		log.Fatalf("Failed to open RabbitMQ channel: %v", err)
-	}
-
-	return ch
 }
 
 func CloseRabbitMQ(conn *amqp.Connection, log *logrus.Logger) {
