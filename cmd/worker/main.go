@@ -3,12 +3,16 @@ package main
 import (
 	"context"
 	"golang-clean-architecture/internal/config"
+	"golang-clean-architecture/internal/delivery/messaging"
 	"golang-clean-architecture/internal/delivery/messaging/kafka"
+	"golang-clean-architecture/internal/delivery/messaging/rabbitmq"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/IBM/sarama"
+	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 )
@@ -16,41 +20,50 @@ import (
 func main() {
 	viperConfig := config.NewViper()
 	logger := config.NewLogger(viperConfig)
-	logger.Info("Starting worker service")
+	logger.Info("Starting unified worker service")
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	go RunUserConsumer(logger, viperConfig, ctx)
-	go RunContactConsumer(logger, viperConfig, ctx)
-	go RunAddressConsumer(logger, viperConfig, ctx)
+	go RunKafkaConsumer(ctx, viperConfig, "users", kafka.NewUserConsumer(logger))
+
+	go RunRabbitConsumer(ctx, viperConfig, logger, "users", rabbitmq.NewUserConsumer(logger))
 
 	terminateSignals := make(chan os.Signal, 1)
 	signal.Notify(terminateSignals, syscall.SIGINT, syscall.SIGTERM)
 
 	s := <-terminateSignals
-	logger.Info("Got one of stop signals, shutting down worker gracefully, SIGNAL NAME :", s)
+	logger.Info("Received stop signal, shutting down gracefully:", s)
 	cancel()
 
-	time.Sleep(5 * time.Second) // wait for all consumers to finish processing
+	time.Sleep(5 * time.Second)
 }
 
-func RunAddressConsumer(logger *logrus.Logger, viperConfig *viper.Viper, ctx context.Context) {
-	logger.Info("setup address consumer")
-	addressConsumerGroup := config.NewKafkaConsumerGroup(viperConfig, logger)
-	addressHandler := kafka.NewAddressConsumer(logger)
-	kafka.ConsumeTopic(ctx, addressConsumerGroup, "addresses", logger, addressHandler.Consume)
+func RunKafkaConsumer(ctx context.Context, cfg *viper.Viper, topic string, consumer messaging.Consumer) {
+	consumerGroup := config.NewKafkaConsumerGroup(cfg, nil)
+	go kafka.ConsumeTopic(ctx, consumerGroup, topic, nil, func(msg *sarama.ConsumerMessage) error {
+		return consumer.Consume(messaging.Message{
+			Kafka: msg,
+		})
+	})
 }
 
-func RunContactConsumer(logger *logrus.Logger, viperConfig *viper.Viper, ctx context.Context) {
-	logger.Info("setup contact consumer")
-	contactConsumerGroup := config.NewKafkaConsumerGroup(viperConfig, logger)
-	contactHandler := kafka.NewContactConsumer(logger)
-	kafka.ConsumeTopic(ctx, contactConsumerGroup, "contacts", logger, contactHandler.Consume)
-}
+func RunRabbitConsumer(ctx context.Context, cfg *viper.Viper, logger *logrus.Logger, queue string, consumer messaging.Consumer) {
+	conn := config.NewRabbitMQ(cfg, logger)
 
-func RunUserConsumer(logger *logrus.Logger, viperConfig *viper.Viper, ctx context.Context) {
-	logger.Info("setup user consumer")
-	userConsumerGroup := config.NewKafkaConsumerGroup(viperConfig, logger)
-	userHandler := kafka.NewUserConsumer(logger)
-	kafka.ConsumeTopic(ctx, userConsumerGroup, "users", logger, userHandler.Consume)
+	handler := func(msg *amqp.Delivery) error {
+		return consumer.Consume(messaging.Message{
+			Rabbit: msg,
+		})
+	}
+
+	groupHandler := rabbitmq.ConsumerGroupHandler{
+		QueueName: queue,
+		WorkerNum: cfg.GetInt("rabbitmq.workers"),
+		Log:       logger,
+		Handler:   handler,
+	}
+
+	if err := groupHandler.ConsumeQueue(ctx, conn); err != nil {
+		logger.WithError(err).Fatal("Failed to start RabbitMQ consumer")
+	}
 }
